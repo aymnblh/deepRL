@@ -163,10 +163,9 @@ def on_policy_first_visit_monte_carlo_control(
         # 3. Génération d'un épisode complet
         while not env.is_game_over():
             s = env.current_state()
-            a_probs = pi[s]
 
             # Choix de l'action selon la politique epsilon-greedy
-            a = np.random.choice(env.available_actions(), p=a_probs)
+            a = choose_action_epsilon_greedy(Q, s, epsilon, env.available_actions())
 
             prev_score = env.score()
             env.step(a)

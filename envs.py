@@ -76,6 +76,61 @@ class LineWorldMDP(MDPEnv):
     def T(self): return self._T
 
 
+class LineWorldEnv(ModelFreeEnv):
+    """
+    Implémentation ModelFree du Line World pour Monte Carlo et TD Learning.
+    """
+    def __init__(self, length: int = 5):
+        self.length = length
+        self.start_pos = length // 2
+        self.reset()
+
+    def reset(self):
+        self.agent_pos = self.start_pos
+
+    def step(self, action: int):
+        if action not in self.available_actions():
+            raise Exception("Action invalide.")
+        if self.is_game_over():
+            raise Exception("Jeu terminé.")
+
+        if action == 0:
+            self.agent_pos -= 1
+        elif action == 1:
+            self.agent_pos += 1
+
+    def is_game_over(self) -> bool:
+        return self.agent_pos == 0 or self.agent_pos == self.length - 1
+
+    def current_state(self) -> int:
+        return self.agent_pos
+
+    def available_actions(self) -> List[int]:
+        return [0, 1]
+
+    def score(self) -> float:
+        if self.agent_pos == 0:
+            return -1.0
+        elif self.agent_pos == self.length - 1:
+            return 1.0
+        return 0.0
+
+    def maximum_states_count(self) -> int:
+        return self.length
+
+    def maximum_actions_count(self) -> int:
+        return 2
+
+    def pretty_print(self):
+        line = ["."] * self.length
+        line[0] = "T"
+        line[-1] = "W"
+        line[self.agent_pos] = "X"
+        print(" ".join(line))
+        print("Score :", self.score())
+
+
+
 # =====================================================================
 # ENVIRONNEMENT 2 : GRID WORLD (Modèle pour Monte Carlo & TD Learning)
 # =====================================================================
