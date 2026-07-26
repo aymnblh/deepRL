@@ -76,6 +76,211 @@ class LineWorldMDP(MDPEnv):
     def T(self): return self._T
 
 
+class GridWorldMDP(MDPEnv):
+    """
+    Implémentation MDP du Grid World (4x4) pour la Programmation Dynamique.
+    """
+    def __init__(self, width: int = 4, height: int = 4):
+        self.width = width
+        self.height = height
+        self.num_states = width * height
+        self._S = np.array([i for i in range(self.num_states)])
+        self._A = np.array([0, 1, 2, 3])  # 0: Haut, 1: Droite, 2: Bas, 3: Gauche
+        self._R = np.array([-0.01, -1.0, 1.0])
+        self.win_pos = self.num_states - 1
+        self.trap_pos = 5
+        self._T = np.array([self.trap_pos, self.win_pos])
+
+        self._p = np.zeros((len(self._S), len(self._A), len(self._S), len(self._R)))
+
+        for s in range(self.num_states):
+            if s in self._T:
+                continue
+            row, col = s // width, s % width
+            for a in range(4):
+                next_row, next_col = row, col
+                if a == 0:
+                    next_row = max(0, row - 1)
+                elif a == 1:
+                    next_col = min(width - 1, col + 1)
+                elif a == 2:
+                    next_row = min(height - 1, row + 1)
+                elif a == 3:
+                    next_col = max(0, col - 1)
+                
+                s_prime = next_row * width + next_col
+                
+                if s_prime == self.win_pos:
+                    r_idx = 2
+                elif s_prime == self.trap_pos:
+                    r_idx = 1
+                else:
+                    r_idx = 0
+                
+                self._p[s, a, s_prime, r_idx] = 1.0
+
+    @property
+    def S(self): return self._S
+    @property
+    def A(self): return self._A
+    @property
+    def R(self): return self._R
+    @property
+    def p(self): return self._p
+    @property
+    def T(self): return self._T
+
+
+class TwoRoundRPSMDP(MDPEnv):
+    """
+    Implémentation MDP du Two Round RPS pour la Programmation Dynamique.
+    - État 0 : Manche 1 (Début)
+    - États 1, 2, 3 : Manche 2 (Après action 0, 1 ou 2 jouée à la manche 1)
+    - État 4 : Terminal (Fin du jeu)
+    """
+    def __init__(self):
+        self._S = np.array([0, 1, 2, 3, 4])
+        self._A = np.array([0, 1, 2])
+        self._R = np.array([-1.0, 0.0, 1.0])  # r_idx 0: -1.0, 1: 0.0, 2: 1.0
+        self._T = np.array([4])
+
+        reward_matrix = [
+            [0, -1, 1],   # Pierre vs [P, F, C]
+            [1, 0, -1],   # Feuille vs [P, F, C]
+            [-1, 1, 0]    # Ciseaux vs [P, F, C]
+        ]
+
+        self._p = np.zeros((len(self._S), len(self._A), len(self._S), len(self._R)))
+
+        # Manche 1 (État 0) : l'adversaire joue au hasard (prob 1/3 chaque coup)
+        for a in range(3):
+            for opp_a in range(3):
+                r = reward_matrix[a][opp_a]
+                r_idx = r + 1  # -1 -> 0, 0 -> 1, 1 -> 2
+                s_prime = a + 1
+                self._p[0, a, s_prime, r_idx] += 1.0 / 3.0
+
+        # Manche 2 (États 1, 2, 3) : l'adversaire copie l'action de la manche 1 (s - 1)
+        for s in [1, 2, 3]:
+            opp_a = s - 1
+            for a in range(3):
+                r = reward_matrix[a][opp_a]
+                r_idx = r + 1
+                s_prime = 4
+                self._p[s, a, s_prime, r_idx] = 1.0
+
+    @property
+    def S(self): return self._S
+    @property
+    def A(self): return self._A
+    @property
+    def R(self): return self._R
+    @property
+    def p(self): return self._p
+    @property
+    def T(self): return self._T
+
+
+class MontyHallLvl1MDP(MDPEnv):
+    """
+    Implémentation MDP du Monty Hall Lvl 1 (3 portes) pour la Programmation Dynamique.
+    - État 0 : Manche 1 (Choix initial de la porte)
+    - États 1, 2, 3 : Manche 2 (Porte initiale choisie)
+    - État 4 : Terminal
+    """
+    def __init__(self):
+        self._S = np.array([0, 1, 2, 3, 4])
+        self._A = np.array([0, 1, 2])
+        self._R = np.array([0.0, 1.0])  # r_idx 0: 0.0, 1: 1.0
+        self._T = np.array([4])
+
+        self._p = np.zeros((len(self._S), len(self._A), len(self._S), len(self._R)))
+
+        # Étape 1 (État 0) : Choix initial de la porte (action 0, 1 ou 2)
+        for a in range(3):
+            s_prime = a + 1
+            self._p[0, a, s_prime, 0] = 1.0  # Récompense 0 à l'étape 1
+
+        # Étape 2 (États 1, 2, 3) : Action 0 = Garder, Action 1 = Changer
+        for s in [1, 2, 3]:
+            # Action 0 (Garder) : Victoire si la porte initiale était la bonne (prob 1/3)
+            self._p[s, 0, 4, 1] = 1.0 / 3.0
+            self._p[s, 0, 4, 0] = 2.0 / 3.0
+
+            # Action 1 (Changer) : Victoire si l'autre porte était la bonne (prob 2/3)
+            self._p[s, 1, 4, 1] = 2.0 / 3.0
+            self._p[s, 1, 4, 0] = 1.0 / 3.0
+
+    @property
+    def S(self): return self._S
+    @property
+    def A(self): return self._A
+    @property
+    def R(self): return self._R
+    @property
+    def p(self): return self._p
+    @property
+    def T(self): return self._T
+
+
+class MontyHallLvl2MDP(MDPEnv):
+    """
+    Implémentation MDP du Monty Hall Lvl 2 (5 portes) pour la Programmation Dynamique.
+    Utilise la même numérotation d'états que MontyHallLvl2Env (st = step_num * 10 + chosen_door).
+    """
+    def __init__(self):
+        self._S = np.array([i for i in range(60)])
+        self._A = np.array([0, 1, 2, 3, 4])
+        self._R = np.array([0.0, 1.0])
+        self._T = np.array([50])
+
+        self._p = np.zeros((len(self._S), len(self._A), len(self._S), len(self._R)))
+
+        # État initial : step_num=1, chosen_door=-1 -> état 9
+        for a in range(5):
+            s_prime = 20 + a  # step_num=2, chosen_door=a
+            self._p[9, a, s_prime, 0] = 1.0
+
+        # Étape 2 (états 20 à 24)
+        for chosen in range(5):
+            s = 20 + chosen
+            for a in range(5):
+                s_prime = 30 + a
+                self._p[s, a, s_prime, 0] = 1.0
+
+        # Étape 3 (états 30 à 34)
+        for chosen in range(5):
+            s = 30 + chosen
+            for a in range(5):
+                s_prime = 40 + a
+                self._p[s, a, s_prime, 0] = 1.0
+
+        # Étape 4 (états 40 à 44) -> Étape terminale (état 50)
+        for chosen in range(5):
+            s = 40 + chosen
+            for a in range(5):
+                s_prime = 50
+                if a == chosen:
+                    # Garder : probabilité de victoire = 1/5
+                    self._p[s, a, s_prime, 1] = 1.0 / 5.0
+                    self._p[s, a, s_prime, 0] = 4.0 / 5.0
+                else:
+                    # Changer : probabilité de victoire = 4/5
+                    self._p[s, a, s_prime, 1] = 4.0 / 5.0
+                    self._p[s, a, s_prime, 0] = 1.0 / 5.0
+
+    @property
+    def S(self): return self._S
+    @property
+    def A(self): return self._A
+    @property
+    def R(self): return self._R
+    @property
+    def p(self): return self._p
+    @property
+    def T(self): return self._T
+
+
 class LineWorldEnv(ModelFreeEnv):
     """
     Implémentation ModelFree du Line World pour Monte Carlo et TD Learning.
@@ -142,7 +347,7 @@ class GridWorldEnv(ModelFreeEnv):
     - Il doit éviter le piège (T) (-1.0).
     - Les actions sont : 0 (Haut), 1 (Droite), 2 (Bas), 3 (Gauche).
     """
-    def __init__(self, width: int = 4, height: int = 4):
+    def __init__(self, width: int = 5, height: int = 5):
         self.width = width
         self.height = height
         self.num_states = width * height
@@ -159,9 +364,9 @@ class GridWorldEnv(ModelFreeEnv):
 
     def step(self, action: int):
         if action not in self.available_actions():
-            raise Exception("Action invalide dans cet état !!!")
+            raise Exception("Action invalide dans cet état")
         if self.is_game_over():
-            raise Exception("Impossible de jouer, la partie est terminée !!!")
+            raise Exception("Impossible de jouer la partie est terminée")
 
         # Conversion de la position 1D (index) en 2D (ligne, colonne)
         row = self.agent_pos // self.width
